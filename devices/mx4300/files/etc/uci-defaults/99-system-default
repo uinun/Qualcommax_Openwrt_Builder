@@ -20,7 +20,7 @@ uci add_list ${NTP_SEC}.server='ntp.aliyun.com'
 uci add_list ${NTP_SEC}.server='ntp.tencent.com'
 uci add_list ${NTP_SEC}.server='ntp.ntsc.ac.cn'
 uci add_list ${NTP_SEC}.server='cn.pool.ntp.org'
-uci set ${NTP_SEC}.enable_server='0'
+# uci set ${NTP_SEC}.enable_server='0'
 uci set ${NTP_SEC}.enabled='1'
 
 
