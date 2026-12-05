@@ -135,7 +135,7 @@ jobs:
     - name: Upload firmware
       uses: actions/upload-artifact@v4
       with:
-        name: nssOpenwrt7-${{ matrix.device }}
+        name: ppeOpenwrt7.3-${{ matrix.device }}
         if-no-files-found: warn
         path: |
           ${{ env.OPENWRT_DIR }}/bin/targets/**/*sysupgrade*
