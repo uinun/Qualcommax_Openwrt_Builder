@@ -1,0 +1,136 @@
+name: Build Openwrt NSS firmware
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_device:
+        description: '请选择要编译的路由器机型 (Select device)'
+        required: true
+        default: 'all'
+        type: choice
+        options:
+          - all
+          - homewrk
+          - mx4300
+          - sax1v1k
+
+permissions:
+  contents: read
+
+env:
+  UPSTREAM_REPO: JuliusBairaktaris/openwrt-ppe-nss
+  UPSTREAM_REF: ppe-nss-7.4
+  COMMON: common
+  VARIANT: ppe-nss
+  OPENWRT_DIR: openwrt-ppe-nss
+  FEEDS: |
+        src-git nss https://github.com/JuliusBairaktaris/nss-packages.git;ppe-nss-7.4
+        src-git luci https://github.com/JuliusBairaktaris/luci.git;luci-app-ppe-qos
+
+jobs:
+  # 步骤 1：解析用户输入，动态生成 matrix
+  setup-matrix:
+    runs-on: ubuntu-24.04
+    outputs:
+      devices: ${{ steps.set-devices.outputs.devices }}
+    steps:
+      - id: set-devices
+        run: |
+          SELECTED="${{ github.event.inputs.target_device }}"
+          if [ "$SELECTED" = "all" ]; then
+            # 当选择 all 时，包含全部设备
+            echo 'devices=["homewrk", "mx4300","sax1v1k"]' >> "$GITHUB_OUTPUT"
+          else
+            # 当选择单一设备时，只包含该设备
+            echo "devices=[\"$SELECTED\"]" >> "$GITHUB_OUTPUT"
+          fi
+
+  # 步骤 2：并行/独立构建
+  build:
+    needs: setup-matrix
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        device: ${{ fromJson(needs.setup-matrix.outputs.devices) }}
+
+    steps:
+    - name: Free Disk Space
+      uses: jlumbroso/free-disk-space@main
+      with:
+        tool-cache: true
+        android: true
+        dotnet: true
+        haskell: true
+        large-packages: true
+        docker-images: true
+        swap-storage: true
+
+    - name: Install dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y \
+          build-essential clang flex bison g++ gawk gcc-multilib g++-multilib \
+          gettext git libncurses-dev libssl-dev python3 python3-setuptools \
+          rsync unzip file which bzip2 patch libelf-dev zlib1g-dev pkg-config binutils-dev
+
+    - name: Checkout builder
+      uses: actions/checkout@v4
+      with:
+        path: builder
+
+    - name: Checkout openwrt-nss-edma
+      uses: actions/checkout@v4
+      with:
+        repository: ${{ env.UPSTREAM_REPO }}
+        ref: ${{ env.UPSTREAM_REF }}
+        path: ${{ env.OPENWRT_DIR }}
+
+    - name: Add SAX1V1K Fan Support(config-default)
+      if: matrix.device == 'sax1v1k'
+      run: |
+        cd $OPENWRT_DIR
+        chmod +x $GITHUB_WORKSPACE/builder/scripts/add-sax1v1k-fan-config-default.sh
+        $GITHUB_WORKSPACE/builder/scripts/add-sax1v1k-fan-config-default.sh
+
+
+    - name: Prepare build environment
+      env:
+        OPENWRT_DIR: ${{ env.OPENWRT_DIR }}
+        BUILDER_REPO: builder
+        DEVICE: ${{ matrix.device }}
+        COMMON: ${{ env.COMMON }}
+        VARIANT: ${{ env.VARIANT }}
+        FEEDS: ${{ env.FEEDS }}
+      run: |
+        bash builder/scripts/prepare-build.sh
+
+    - name: Add SAX1V1K Fan Support(dts)
+      if: matrix.device == 'sax1v1k'
+      run: |
+        cd $OPENWRT_DIR
+        chmod +x $GITHUB_WORKSPACE/builder/scripts/add-sax1v1k-fan-dts.sh
+        $GITHUB_WORKSPACE/builder/scripts/add-sax1v1k-fan-dts.sh   
+
+    - name: Download sources
+      working-directory: ${{ env.OPENWRT_DIR }}
+      run: |
+        make download -j$(nproc)
+
+    - name: Build Firmware
+      working-directory: ${{ env.OPENWRT_DIR }}
+      run: |
+        make -j$(nproc) || make -j1 V=s
+
+    - name: Upload firmware
+      uses: actions/upload-artifact@v4
+      with:
+        name: nssOpenwrt7-${{ matrix.device }}
+        if-no-files-found: warn
+        path: |
+          ${{ env.OPENWRT_DIR }}/bin/targets/**/*sysupgrade*
+          ${{ env.OPENWRT_DIR }}/bin/targets/**/*factory*
+          ${{ env.OPENWRT_DIR }}/bin/targets/**/*sha256*
+          ${{ env.OPENWRT_DIR }}/bin/targets/**/*profiles*
+          ${{ env.OPENWRT_DIR }}/bin/targets/**/*manifest*
+          ${{ env.OPENWRT_DIR }}/bin/targets/**/*buildinfo*

@@ -1,0 +1,37 @@
+#!/bin/sh
+
+wlan_name="OpenWrt"
+
+# 放入后台等待系统无线物理设备稳定后再修改
+(
+    # 最多等待 30 秒，直到 wireless 中出现 wifi-device
+    for i in $(seq 1 30); do
+        if uci show wireless 2>/dev/null | grep -q '=wifi-device'; then
+            break
+        fi
+        wifi config 2>/dev/null
+        sleep 1
+    done
+
+    # 启用所有射频并改国家码
+    for dev in $(uci show wireless 2>/dev/null | grep '=wifi-device' | cut -d. -f2 | cut -d= -f1); do
+        uci set wireless.${dev}.disabled='0'
+        uci set wireless.${dev}.country='CN'
+    done
+
+    # 配置 wifi-iface
+    iface_count=$(uci show wireless 2>/dev/null | grep -c '=wifi-iface')
+    i=0
+    while [ "$i" -lt "$iface_count" ]; do
+        uci set wireless.@wifi-iface[$i].disabled='0'
+        uci set wireless.@wifi-iface[$i].ssid="$wlan_name"
+        uci set wireless.@wifi-iface[$i].encryption='sae-mixed'
+        uci set wireless.@wifi-iface[$i].key='12345678'
+        i=$((i + 1))
+    done
+
+    uci commit wireless
+    wifi reload
+) &
+
+exit 0
