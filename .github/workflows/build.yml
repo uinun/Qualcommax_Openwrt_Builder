@@ -1,4 +1,5 @@
-name: Build ppeOpenwrt7.3 firmware
+name: Build ppeOpenwrt firmware
+run-name: Build ${{ github.ref_name }} firmware
 
 on:
   workflow_dispatch:
@@ -19,7 +20,7 @@ permissions:
 
 env:
   UPSTREAM_REPO: JuliusBairaktaris/openwrt-ppe-nss
-  UPSTREAM_REF: ppe-nss-7.3
+  UPSTREAM_REF: ppe-nss
   COMMON: common
   VARIANT: ppe-nss
   OPENWRT_DIR: openwrt-ppe-nss
@@ -89,7 +90,7 @@ jobs:
       with:
         path: builder
 
-    - name: Checkout ppeOpenwrt7.4
+    - name: Checkout ppeOpenwrt7.3
       uses: actions/checkout@v4
       with:
         repository: ${{ env.UPSTREAM_REPO }}
