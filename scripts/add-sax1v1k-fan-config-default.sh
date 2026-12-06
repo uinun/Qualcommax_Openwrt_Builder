@@ -13,14 +13,29 @@ if [ ! -f "$TARGET_MAKEFILE" ]; then
 fi
 
 # 1. 确保 target 平台特性声明具备 pwm
+# if [ -f "$TARGET_MAKEFILE" ]; then
+#     if ! grep -q "FEATURES.*pwm" "$TARGET_MAKEFILE"; then
+#         echo "[INFO] Appending pwm to FEATURES in $TARGET_MAKEFILE"
+#         sed -i '/FEATURES+=/ s/$/ pwm/' "$TARGET_MAKEFILE" 2>/dev/null || true
+#     fi
+# fi
+
+# 1. 在 BuildTarget 宏展开之前插入 FEATURES += pwm（避免追加在文件末尾失效）
 if [ -f "$TARGET_MAKEFILE" ]; then
-    if ! grep -q "FEATURES.*pwm" "$TARGET_MAKEFILE"; then
-        echo "[INFO] Appending pwm to FEATURES in $TARGET_MAKEFILE"
-        sed -i '/FEATURES+=/ s/$/ pwm/' "$TARGET_MAKEFILE" 2>/dev/null || true
+    if ! grep -qE "FEATURES.*pwm" "$TARGET_MAKEFILE"; then
+        echo "[INFO] Inserting FEATURES += pwm before BuildTarget in $TARGET_MAKEFILE"
+        sed -i '/BuildTarget/i FEATURES += pwm' "$TARGET_MAKEFILE"
     fi
+else
+    echo "[ERROR] $TARGET_MAKEFILE not found!"
+    exit 1
 fi
 
-# 2. 注入内核底层 PWM 及 Fan 支持，并显式关闭因开启 PWM 而暴露出的 7.3 内核新驱动提示
+# 2. 清理并刷新 OpenWrt 软件包索引缓存
+rm -rf "${GITHUB_WORKSPACE}/${OPENWRT_DIR}/tmp" tmp/
+
+
+# 3. 注入内核底层 PWM 及 Fan 支持，并显式关闭因开启 PWM 而暴露出的 7.3 内核新驱动提示
 if [ -f "$TARGET_CONF" ]; then
     echo "[INFO] Injecting PWM and Fan configs into $TARGET_CONF"
     sed -i -E '/CONFIG_(PWM|PWM_SYSFS|PWM_GPIO|HWMON|SENSORS_PWM_FAN|THERMAL_HWMON|LTC2378|PWM_CLK|REGULATOR_PWM)/d' "$TARGET_CONF"
@@ -43,7 +58,7 @@ else
     exit 1
 fi
 
-# 3. 兜底防护：如果 linux-7.3 还有其他未声明的新符号，允许 syncconfig 自动取默认值而不报错中断
+# 4. 兜底防护：如果 linux-7.3 还有其他未声明的新符号，允许 syncconfig 自动取默认值而不报错中断
 KERNEL_MK="${GITHUB_WORKSPACE}/${OPENWRT_DIR}/include/kernel-defaults.mk"
 [ ! -f "$KERNEL_MK" ] && KERNEL_MK="include/kernel-defaults.mk"
 if [ -f "$KERNEL_MK" ]; then
