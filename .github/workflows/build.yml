@@ -121,7 +121,23 @@ jobs:
       run: |
         cd $OPENWRT_DIR
         chmod +x $GITHUB_WORKSPACE/builder/scripts/add-sax1v1k-fan-dts.sh
-        $GITHUB_WORKSPACE/builder/scripts/add-sax1v1k-fan-dts.sh   
+        $GITHUB_WORKSPACE/builder/scripts/add-sax1v1k-fan-dts.sh
+
+    # 修复固件内置的 ttyd 1.7.7 与 最新的libwebsockets 5.1.0 存在底层事件循环（elops_init_pt_uv: Using foreign event loop...）兼容性 Bug
+    - name: Replace ttyd binary with official prebuilt
+      working-directory: ${{ env.OPENWRT_DIR }}
+      run: |
+        mkdir -p files/usr/bin files/etc/config
+        wget -O files/usr/bin/ttyd https://github.com/tsl0922/ttyd/releases/download/1.7.7/ttyd.aarch64
+        chmod +x files/usr/bin/ttyd
+        cat << 'EOF' > files/etc/config/ttyd
+        config ttyd
+        	option interface 'lan'
+        	option command '/bin/login'
+        	option writable '1'
+        EOF
+        ls -lh files/usr/bin/ttyd
+        cat files/etc/config/ttyd
 
     - name: Download sources
       working-directory: ${{ env.OPENWRT_DIR }}
