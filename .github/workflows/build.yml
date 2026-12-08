@@ -132,12 +132,10 @@ jobs:
         chmod +x files/usr/bin/ttyd
         cat << 'EOF' > files/etc/config/ttyd
         config ttyd
-        	option interface 'lan'
+        	option interface 'br-lan'
         	option command '/bin/login'
         	option writable '1'
         EOF
-        ls -lh files/usr/bin/ttyd
-        cat files/etc/config/ttyd
 
     - name: Download sources
       working-directory: ${{ env.OPENWRT_DIR }}
