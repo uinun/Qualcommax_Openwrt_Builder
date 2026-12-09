@@ -147,6 +147,19 @@ jobs:
       run: |
         make -j$(nproc) || make -j1 V=s
 
+    # 增加编译后内核驱动强校验（防复发），插入以下校验步骤。
+    # 如果 7.3.8 内核再次因为依赖问题把 PWM_GPIO 或 SENSORS_PWM_FAN 丢掉，
+    # CI 会直接报错拦截，避免刷入无效固件
+    - name: Verify SAX1V1K Fan Kernel Config
+      if: matrix.device == 'sax1v1k'
+      working-directory: ${{ env.OPENWRT_DIR }}
+      run: |
+        KCONFIG=$(find build_dir/target-*/linux-qualcommax_ipq807x/linux-*/ -maxdepth 1 -name ".config" | head -n 1)
+        echo "Checking kernel config: $KCONFIG"
+        grep -E "^CONFIG_(PWM|PWM_GPIO|SENSORS_PWM_FAN|THERMAL_HWMON)=" "$KCONFIG" || true
+        grep -qE "^CONFIG_PWM_GPIO=(y|m)" "$KCONFIG" || { echo "::error::CONFIG_PWM_GPIO 未生效！"; exit 1; }
+        grep -qE "^CONFIG_SENSORS_PWM_FAN=(y|m)" "$KCONFIG" || { echo "::error::CONFIG_SENSORS_PWM_FAN 未生效！"; exit 1; }
+
     - name: Upload firmware
       uses: actions/upload-artifact@v4
       with:
