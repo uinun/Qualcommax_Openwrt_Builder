@@ -132,7 +132,7 @@ jobs:
         chmod +x files/usr/bin/ttyd
         cat << 'EOF' > files/etc/config/ttyd
         config ttyd
-        	option interface 'br-lan'
+        	option interface '@lan'
         	option command '/bin/login'
         	option writable '1'
         EOF
